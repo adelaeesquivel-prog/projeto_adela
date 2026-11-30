@@ -82,16 +82,16 @@ function normalizarTelefone(string $telefone): ?string
         . substr($numero, 0, -4) . '-' . substr($numero, -4);
 }
 
-$servicoService = new ServicoService();
-$agendamentoService = new AgendamentoService();
-$clienteService = new ClienteService();
-$adminService = new AdministradorService();
-$solicitacaoTrocaSenhaService = new SolicitacaoTrocaSenhaService();
-
 $metodo = $_SERVER['REQUEST_METHOD'] ?? 'GET';
 $acao = $_GET['acao'] ?? '';
 
 try {
+    $servicoService = new ServicoService();
+    $agendamentoService = new AgendamentoService();
+    $clienteService = new ClienteService();
+    $adminService = new AdministradorService();
+    $solicitacaoTrocaSenhaService = new SolicitacaoTrocaSenhaService();
+
     if ($metodo === 'GET') {
         if ($acao === 'servicos') {
             responder(['servicos' => $servicoService->listarTodos()]);

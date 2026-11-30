@@ -179,7 +179,7 @@ function mostrarFormulario(tipo = "entrar") {
           senha: modal.querySelector("#contaSenha").value
         });
       }
-      window.location.replace("home.php");
+      window.location.replace("index.php");
     } catch (erro) {
       mensagem.textContent = erro.message;
     }
@@ -305,7 +305,7 @@ async function mostrarContaLogada(conta) {
     const mensagem = modal.querySelector("#mensagemSessao");
     try {
       await requisicaoConta("logout", {});
-      window.location.replace("home.php");
+      window.location.replace("index.php");
     } catch (erro) {
       mensagem.textContent = erro.message;
     }

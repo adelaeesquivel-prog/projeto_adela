@@ -7,7 +7,7 @@
       <span class="login-label">Registrar</span>
     </button>
     <div class="site-brand">
-      <a class="logo" href="home.php">✂ LÉO BARBAS</a>
+      <a class="logo" href="index.php">✂ LÉO BARBAS</a>
       <p>Seu estilo começa aqui!</p>
     </div>
   </div>
