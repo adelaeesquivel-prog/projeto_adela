@@ -5,12 +5,12 @@ use Exception;
 use LeoBarbas\Database\ConexaoBD;
 use LeoBarbas\Helpers\Utils;
 use LeoBarbas\Models\Administrador;
-use PDO;
-use PDOException;
+use mysqli;
+use mysqli_sql_exception;
 
 final class AdministradorService
 {
-    private PDO $conexao;
+    private mysqli $conexao;
 
     public function __construct()
     {
@@ -19,12 +19,12 @@ final class AdministradorService
 
     public function listarTodos(): array
     {
-        $sql = "SELECT id, nome, email FROM administrador ORDER BY nome";
-
         try {
-            $consulta = $this->conexao->query($sql);
-            return $consulta->fetchAll();
-        } catch (PDOException $e) {
+            $consulta = $this->conexao->query(
+                "SELECT id, nome, email FROM administrador ORDER BY nome"
+            );
+            return $consulta->fetch_all(MYSQLI_ASSOC);
+        } catch (mysqli_sql_exception $e) {
             Utils::registrarLog($e);
             throw new Exception("Erro ao listar administradores");
         }
@@ -32,16 +32,16 @@ final class AdministradorService
 
     public function inserir(Administrador $administrador): void
     {
-        $sql = "INSERT INTO administrador (nome, email, senha)
-                VALUES (:nome, :email, :senha)";
-
         try {
-            $consulta = $this->conexao->prepare($sql);
-            $consulta->bindValue(":nome", $administrador->getNome());
-            $consulta->bindValue(":email", $administrador->getEmail());
-            $consulta->bindValue(":senha", $administrador->getSenha());
+            $consulta = $this->conexao->prepare(
+                "INSERT INTO administrador (nome, email, senha) VALUES (?, ?, ?)"
+            );
+            $nome = $administrador->getNome();
+            $email = $administrador->getEmail();
+            $senha = $administrador->getSenha();
+            $consulta->bind_param("sss", $nome, $email, $senha);
             $consulta->execute();
-        } catch (PDOException $e) {
+        } catch (mysqli_sql_exception $e) {
             Utils::registrarLog($e);
             throw new Exception("Erro ao inserir administrador");
         }
@@ -49,14 +49,14 @@ final class AdministradorService
 
     public function buscarPorId(int $id): ?array
     {
-        $sql = "SELECT id, nome, email, senha FROM administrador WHERE id = :id";
-
         try {
-            $consulta = $this->conexao->prepare($sql);
-            $consulta->bindValue(":id", $id);
+            $consulta = $this->conexao->prepare(
+                "SELECT id, nome, email, senha FROM administrador WHERE id = ?"
+            );
+            $consulta->bind_param("i", $id);
             $consulta->execute();
-            return $consulta->fetch() ?: null;
-        } catch (PDOException $e) {
+            return $consulta->get_result()->fetch_assoc() ?: null;
+        } catch (mysqli_sql_exception $e) {
             Utils::registrarLog($e);
             throw new Exception("Erro ao buscar administrador por ID.");
         }
@@ -64,18 +64,17 @@ final class AdministradorService
 
     public function atualizar(Administrador $administrador): void
     {
-        $sql = "UPDATE administrador
-                SET nome = :nome, email = :email, senha = :senha
-                WHERE id = :id";
-
         try {
-            $consulta = $this->conexao->prepare($sql);
-            $consulta->bindValue(":nome", $administrador->getNome());
-            $consulta->bindValue(":email", $administrador->getEmail());
-            $consulta->bindValue(":senha", $administrador->getSenha());
-            $consulta->bindValue(":id", $administrador->getId());
+            $consulta = $this->conexao->prepare(
+                "UPDATE administrador SET nome = ?, email = ?, senha = ? WHERE id = ?"
+            );
+            $nome = $administrador->getNome();
+            $email = $administrador->getEmail();
+            $senha = $administrador->getSenha();
+            $id = $administrador->getId();
+            $consulta->bind_param("sssi", $nome, $email, $senha, $id);
             $consulta->execute();
-        } catch (PDOException $e) {
+        } catch (mysqli_sql_exception $e) {
             Utils::registrarLog($e);
             throw new Exception("Erro ao atualizar administrador");
         }
@@ -83,15 +82,14 @@ final class AdministradorService
 
     public function alterarSenha(int $id, string $senhaHash): bool
     {
-        $sql = "UPDATE administrador SET senha = :senha WHERE id = :id";
-
         try {
-            $consulta = $this->conexao->prepare($sql);
-            $consulta->bindValue(":senha", $senhaHash);
-            $consulta->bindValue(":id", $id, PDO::PARAM_INT);
+            $consulta = $this->conexao->prepare(
+                "UPDATE administrador SET senha = ? WHERE id = ?"
+            );
+            $consulta->bind_param("si", $senhaHash, $id);
             $consulta->execute();
-            return $consulta->rowCount() === 1;
-        } catch (PDOException $e) {
+            return $consulta->affected_rows === 1;
+        } catch (mysqli_sql_exception $e) {
             Utils::registrarLog($e);
             throw new Exception("Erro ao alterar senha do administrador");
         }
@@ -99,13 +97,11 @@ final class AdministradorService
 
     public function excluir(int $id): void
     {
-        $sql = "DELETE FROM administrador WHERE id = :id";
-
         try {
-            $consulta = $this->conexao->prepare($sql);
-            $consulta->bindValue(":id", $id);
+            $consulta = $this->conexao->prepare("DELETE FROM administrador WHERE id = ?");
+            $consulta->bind_param("i", $id);
             $consulta->execute();
-        } catch (PDOException $e) {
+        } catch (mysqli_sql_exception $e) {
             Utils::registrarLog($e);
             throw new Exception("Erro ao excluir administrador");
         }
@@ -113,14 +109,14 @@ final class AdministradorService
 
     public function buscarPorEmail(string $email): ?array
     {
-        $sql = "SELECT id, nome, email, senha FROM administrador WHERE email = :email";
-
         try {
-            $consulta = $this->conexao->prepare($sql);
-            $consulta->bindValue(":email", $email);
+            $consulta = $this->conexao->prepare(
+                "SELECT id, nome, email, senha FROM administrador WHERE email = ?"
+            );
+            $consulta->bind_param("s", $email);
             $consulta->execute();
-            return $consulta->fetch() ?: null;
-        } catch (PDOException $e) {
+            return $consulta->get_result()->fetch_assoc() ?: null;
+        } catch (mysqli_sql_exception $e) {
             Utils::registrarLog($e);
             throw new Exception("Erro ao buscar administrador por e-mail");
         }

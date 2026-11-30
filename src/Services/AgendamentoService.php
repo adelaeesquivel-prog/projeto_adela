@@ -5,12 +5,12 @@ use Exception;
 use LeoBarbas\Database\ConexaoBD;
 use LeoBarbas\Helpers\Utils;
 use LeoBarbas\Models\Agendamento;
-use PDO;
-use PDOException;
+use mysqli;
+use mysqli_sql_exception;
 
 final class AgendamentoService
 {
-    private PDO $conexao;
+    private mysqli $conexao;
 
     public function __construct()
     {
@@ -19,18 +19,18 @@ final class AgendamentoService
 
     public function listarTodos(): array
     {
-        $sql = "SELECT a.id, a.data, a.horario, a.observacao, a.status, a.justificativa_falta,
-                       a.data_criacao, a.cliente_id, a.admin_id, a.servico_id,
-                       c.nome AS cliente_nome, s.nome AS servico_nome
-                FROM agendamento a
-                LEFT JOIN cliente c ON c.id = a.cliente_id
-                LEFT JOIN servico s ON s.id = a.servico_id
-                ORDER BY a.data DESC, a.horario DESC";
-
         try {
-            $consulta = $this->conexao->query($sql);
-            return $consulta->fetchAll();
-        } catch (PDOException $e) {
+            $consulta = $this->conexao->query(
+                "SELECT a.id, a.data, a.horario, a.observacao, a.status, a.justificativa_falta,
+                        a.data_criacao, a.cliente_id, a.admin_id, a.servico_id,
+                        c.nome AS cliente_nome, s.nome AS servico_nome
+                 FROM agendamento a
+                 LEFT JOIN cliente c ON c.id = a.cliente_id
+                 LEFT JOIN servico s ON s.id = a.servico_id
+                 ORDER BY a.data DESC, a.horario DESC"
+            );
+            return $consulta->fetch_all(MYSQLI_ASSOC);
+        } catch (mysqli_sql_exception $e) {
             Utils::registrarLog($e);
             throw new Exception("Erro ao listar agendamentos");
         }
@@ -38,19 +38,19 @@ final class AgendamentoService
 
     public function listarPorCliente(int $clienteId): array
     {
-        $sql = "SELECT a.id, a.data, a.horario, a.status, a.justificativa_falta,
-                       a.servico_id, s.nome AS servico_nome
-                FROM agendamento a
-                LEFT JOIN servico s ON s.id = a.servico_id
-                WHERE a.cliente_id = :cliente_id
-                ORDER BY a.data DESC, a.horario DESC";
-
         try {
-            $consulta = $this->conexao->prepare($sql);
-            $consulta->bindValue(":cliente_id", $clienteId, PDO::PARAM_INT);
+            $consulta = $this->conexao->prepare(
+                "SELECT a.id, a.data, a.horario, a.status, a.justificativa_falta,
+                        a.servico_id, s.nome AS servico_nome
+                 FROM agendamento a
+                 LEFT JOIN servico s ON s.id = a.servico_id
+                 WHERE a.cliente_id = ?
+                 ORDER BY a.data DESC, a.horario DESC"
+            );
+            $consulta->bind_param("i", $clienteId);
             $consulta->execute();
-            return $consulta->fetchAll();
-        } catch (PDOException $e) {
+            return $consulta->get_result()->fetch_all(MYSQLI_ASSOC);
+        } catch (mysqli_sql_exception $e) {
             Utils::registrarLog($e);
             throw new Exception("Erro ao listar histórico de agendamentos");
         }
@@ -58,23 +58,33 @@ final class AgendamentoService
 
     public function inserir(Agendamento $agendamento): void
     {
-        $sql = "INSERT INTO agendamento
-                    (data, horario, observacao, status, justificativa_falta, cliente_id, admin_id, servico_id)
-                VALUES
-                    (:data, :horario, :observacao, :status, :justificativa_falta, :cliente_id, :admin_id, :servico_id)";
-
         try {
-            $consulta = $this->conexao->prepare($sql);
-            $consulta->bindValue(":data", $agendamento->getData());
-            $consulta->bindValue(":horario", $agendamento->getHorario());
-            $consulta->bindValue(":observacao", $agendamento->getObservacao());
-            $consulta->bindValue(":status", $agendamento->getStatus());
-            $consulta->bindValue(":justificativa_falta", $agendamento->getJustificativaFalta());
-            $consulta->bindValue(":cliente_id", $agendamento->getClienteId());
-            $consulta->bindValue(":admin_id", $agendamento->getAdminId());
-            $consulta->bindValue(":servico_id", $agendamento->getServicoId());
+            $consulta = $this->conexao->prepare(
+                "INSERT INTO agendamento
+                    (data, horario, observacao, status, justificativa_falta, cliente_id, admin_id, servico_id)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?)"
+            );
+            $data = $agendamento->getData();
+            $horario = $agendamento->getHorario();
+            $observacao = $agendamento->getObservacao();
+            $status = $agendamento->getStatus();
+            $justificativa = $agendamento->getJustificativaFalta();
+            $clienteId = $agendamento->getClienteId();
+            $adminId = $agendamento->getAdminId();
+            $servicoId = $agendamento->getServicoId();
+            $consulta->bind_param(
+                "sssssiii",
+                $data,
+                $horario,
+                $observacao,
+                $status,
+                $justificativa,
+                $clienteId,
+                $adminId,
+                $servicoId
+            );
             $consulta->execute();
-        } catch (PDOException $e) {
+        } catch (mysqli_sql_exception $e) {
             Utils::registrarLog($e);
             throw new Exception("Erro ao inserir agendamento");
         }
@@ -82,17 +92,17 @@ final class AgendamentoService
 
     public function buscarPorId(int $id): ?array
     {
-        $sql = "SELECT id, data, horario, observacao, status, justificativa_falta,
-                       data_criacao, cliente_id, admin_id, servico_id
-                FROM agendamento
-                WHERE id = :id";
-
         try {
-            $consulta = $this->conexao->prepare($sql);
-            $consulta->bindValue(":id", $id);
+            $consulta = $this->conexao->prepare(
+                "SELECT id, data, horario, observacao, status, justificativa_falta,
+                        data_criacao, cliente_id, admin_id, servico_id
+                 FROM agendamento
+                 WHERE id = ?"
+            );
+            $consulta->bind_param("i", $id);
             $consulta->execute();
-            return $consulta->fetch() ?: null;
-        } catch (PDOException $e) {
+            return $consulta->get_result()->fetch_assoc() ?: null;
+        } catch (mysqli_sql_exception $e) {
             Utils::registrarLog($e);
             throw new Exception("Erro ao buscar agendamento por ID.");
         }
@@ -100,25 +110,36 @@ final class AgendamentoService
 
     public function atualizar(Agendamento $agendamento): void
     {
-        $sql = "UPDATE agendamento
-                SET data = :data, horario = :horario, observacao = :observacao, status = :status,
-                    justificativa_falta = :justificativa_falta,
-                    cliente_id = :cliente_id, admin_id = :admin_id, servico_id = :servico_id
-                WHERE id = :id";
-
         try {
-            $consulta = $this->conexao->prepare($sql);
-            $consulta->bindValue(":data", $agendamento->getData());
-            $consulta->bindValue(":horario", $agendamento->getHorario());
-            $consulta->bindValue(":observacao", $agendamento->getObservacao());
-            $consulta->bindValue(":status", $agendamento->getStatus());
-            $consulta->bindValue(":justificativa_falta", $agendamento->getJustificativaFalta());
-            $consulta->bindValue(":cliente_id", $agendamento->getClienteId());
-            $consulta->bindValue(":admin_id", $agendamento->getAdminId());
-            $consulta->bindValue(":servico_id", $agendamento->getServicoId());
-            $consulta->bindValue(":id", $agendamento->getId());
+            $consulta = $this->conexao->prepare(
+                "UPDATE agendamento
+                 SET data = ?, horario = ?, observacao = ?, status = ?,
+                     justificativa_falta = ?, cliente_id = ?, admin_id = ?, servico_id = ?
+                 WHERE id = ?"
+            );
+            $data = $agendamento->getData();
+            $horario = $agendamento->getHorario();
+            $observacao = $agendamento->getObservacao();
+            $status = $agendamento->getStatus();
+            $justificativa = $agendamento->getJustificativaFalta();
+            $clienteId = $agendamento->getClienteId();
+            $adminId = $agendamento->getAdminId();
+            $servicoId = $agendamento->getServicoId();
+            $id = $agendamento->getId();
+            $consulta->bind_param(
+                "sssssiiii",
+                $data,
+                $horario,
+                $observacao,
+                $status,
+                $justificativa,
+                $clienteId,
+                $adminId,
+                $servicoId,
+                $id
+            );
             $consulta->execute();
-        } catch (PDOException $e) {
+        } catch (mysqli_sql_exception $e) {
             Utils::registrarLog($e);
             throw new Exception("Erro ao atualizar agendamento");
         }
@@ -126,17 +147,13 @@ final class AgendamentoService
 
     public function atualizarStatus(int $id, string $status, ?string $justificativaFalta): void
     {
-        $sql = "UPDATE agendamento
-                SET status = :status, justificativa_falta = :justificativa_falta
-                WHERE id = :id";
-
         try {
-            $consulta = $this->conexao->prepare($sql);
-            $consulta->bindValue(":status", $status);
-            $consulta->bindValue(":justificativa_falta", $justificativaFalta);
-            $consulta->bindValue(":id", $id, PDO::PARAM_INT);
+            $consulta = $this->conexao->prepare(
+                "UPDATE agendamento SET status = ?, justificativa_falta = ? WHERE id = ?"
+            );
+            $consulta->bind_param("ssi", $status, $justificativaFalta, $id);
             $consulta->execute();
-        } catch (PDOException $e) {
+        } catch (mysqli_sql_exception $e) {
             Utils::registrarLog($e);
             throw new Exception("Erro ao atualizar status do agendamento");
         }
@@ -144,13 +161,11 @@ final class AgendamentoService
 
     public function excluir(int $id): void
     {
-        $sql = "DELETE FROM agendamento WHERE id = :id";
-
         try {
-            $consulta = $this->conexao->prepare($sql);
-            $consulta->bindValue(":id", $id);
+            $consulta = $this->conexao->prepare("DELETE FROM agendamento WHERE id = ?");
+            $consulta->bind_param("i", $id);
             $consulta->execute();
-        } catch (PDOException $e) {
+        } catch (mysqli_sql_exception $e) {
             Utils::registrarLog($e);
             throw new Exception("Erro ao excluir agendamento");
         }

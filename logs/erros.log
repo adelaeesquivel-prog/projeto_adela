@@ -128,3 +128,8 @@ Arquivo: C:\backend\projetoIntegrador\projeto_adela\src\Database\ConexaoBD.php
 Linha: 49
 Mensagem: Configure a variável de ambiente DB_HOST para conectar ao banco.
 
+[2026-11-30 10:31:01]
+Arquivo: C:\backend\projetoIntegrador\projeto_adela\src\Database\ConexaoBD.php
+Linha: 45
+Mensagem: Configure a variável de ambiente DB_HOST para conectar ao banco.
+

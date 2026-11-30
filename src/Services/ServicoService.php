@@ -5,12 +5,12 @@ use Exception;
 use LeoBarbas\Database\ConexaoBD;
 use LeoBarbas\Helpers\Utils;
 use LeoBarbas\Models\Servico;
-use PDO;
-use PDOException;
+use mysqli;
+use mysqli_sql_exception;
 
 final class ServicoService
 {
-    private PDO $conexao;
+    private mysqli $conexao;
 
     public function __construct()
     {
@@ -19,12 +19,12 @@ final class ServicoService
 
     public function listarTodos(): array
     {
-        $sql = "SELECT id, nome, descricao, preco, duracao FROM servico ORDER BY nome";
-
         try {
-            $consulta = $this->conexao->query($sql);
-            return $consulta->fetchAll();
-        } catch (PDOException $e) {
+            $consulta = $this->conexao->query(
+                "SELECT id, nome, descricao, preco, duracao FROM servico ORDER BY nome"
+            );
+            return $consulta->fetch_all(MYSQLI_ASSOC);
+        } catch (mysqli_sql_exception $e) {
             Utils::registrarLog($e);
             throw new Exception("Erro ao listar serviços");
         }
@@ -32,17 +32,17 @@ final class ServicoService
 
     public function inserir(Servico $servico): void
     {
-        $sql = "INSERT INTO servico (nome, descricao, preco, duracao)
-                VALUES (:nome, :descricao, :preco, :duracao)";
-
         try {
-            $consulta = $this->conexao->prepare($sql);
-            $consulta->bindValue(":nome", $servico->getNome());
-            $consulta->bindValue(":descricao", $servico->getDescricao());
-            $consulta->bindValue(":preco", $servico->getPreco());
-            $consulta->bindValue(":duracao", $servico->getDuracao());
+            $consulta = $this->conexao->prepare(
+                "INSERT INTO servico (nome, descricao, preco, duracao) VALUES (?, ?, ?, ?)"
+            );
+            $nome = $servico->getNome();
+            $descricao = $servico->getDescricao();
+            $preco = $servico->getPreco();
+            $duracao = $servico->getDuracao();
+            $consulta->bind_param("ssds", $nome, $descricao, $preco, $duracao);
             $consulta->execute();
-        } catch (PDOException $e) {
+        } catch (mysqli_sql_exception $e) {
             Utils::registrarLog($e);
             throw new Exception("Erro ao inserir serviço");
         }
@@ -50,14 +50,14 @@ final class ServicoService
 
     public function buscarPorId(int $id): ?array
     {
-        $sql = "SELECT id, nome, descricao, preco, duracao FROM servico WHERE id = :id";
-
         try {
-            $consulta = $this->conexao->prepare($sql);
-            $consulta->bindValue(":id", $id);
+            $consulta = $this->conexao->prepare(
+                "SELECT id, nome, descricao, preco, duracao FROM servico WHERE id = ?"
+            );
+            $consulta->bind_param("i", $id);
             $consulta->execute();
-            return $consulta->fetch() ?: null;
-        } catch (PDOException $e) {
+            return $consulta->get_result()->fetch_assoc() ?: null;
+        } catch (mysqli_sql_exception $e) {
             Utils::registrarLog($e);
             throw new Exception("Erro ao buscar serviço por ID.");
         }
@@ -65,19 +65,18 @@ final class ServicoService
 
     public function atualizar(Servico $servico): void
     {
-        $sql = "UPDATE servico
-                SET nome = :nome, descricao = :descricao, preco = :preco, duracao = :duracao
-                WHERE id = :id";
-
         try {
-            $consulta = $this->conexao->prepare($sql);
-            $consulta->bindValue(":nome", $servico->getNome());
-            $consulta->bindValue(":descricao", $servico->getDescricao());
-            $consulta->bindValue(":preco", $servico->getPreco());
-            $consulta->bindValue(":duracao", $servico->getDuracao());
-            $consulta->bindValue(":id", $servico->getId());
+            $consulta = $this->conexao->prepare(
+                "UPDATE servico SET nome = ?, descricao = ?, preco = ?, duracao = ? WHERE id = ?"
+            );
+            $nome = $servico->getNome();
+            $descricao = $servico->getDescricao();
+            $preco = $servico->getPreco();
+            $duracao = $servico->getDuracao();
+            $id = $servico->getId();
+            $consulta->bind_param("ssdsi", $nome, $descricao, $preco, $duracao, $id);
             $consulta->execute();
-        } catch (PDOException $e) {
+        } catch (mysqli_sql_exception $e) {
             Utils::registrarLog($e);
             throw new Exception("Erro ao atualizar serviço");
         }
@@ -85,13 +84,11 @@ final class ServicoService
 
     public function excluir(int $id): void
     {
-        $sql = "DELETE FROM servico WHERE id = :id";
-
         try {
-            $consulta = $this->conexao->prepare($sql);
-            $consulta->bindValue(":id", $id);
+            $consulta = $this->conexao->prepare("DELETE FROM servico WHERE id = ?");
+            $consulta->bind_param("i", $id);
             $consulta->execute();
-        } catch (PDOException $e) {
+        } catch (mysqli_sql_exception $e) {
             Utils::registrarLog($e);
             throw new Exception("Erro ao excluir serviço");
         }

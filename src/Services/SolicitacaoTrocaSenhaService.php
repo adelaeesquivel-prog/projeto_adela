@@ -4,12 +4,12 @@ namespace LeoBarbas\Services;
 use Exception;
 use LeoBarbas\Database\ConexaoBD;
 use LeoBarbas\Helpers\Utils;
-use PDO;
-use PDOException;
+use mysqli;
+use mysqli_sql_exception;
 
 final class SolicitacaoTrocaSenhaService
 {
-    private PDO $conexao;
+    private mysqli $conexao;
 
     public function __construct()
     {
@@ -18,41 +18,44 @@ final class SolicitacaoTrocaSenhaService
 
     public function criar(int $clienteId, string $senhaNovaHash): bool
     {
-        try {
-            $this->conexao->beginTransaction();
+        $transacaoIniciada = false;
 
-            $cliente = $this->conexao->prepare("SELECT id FROM cliente WHERE id = :id FOR UPDATE");
-            $cliente->bindValue(":id", $clienteId, PDO::PARAM_INT);
+        try {
+            $this->conexao->begin_transaction();
+            $transacaoIniciada = true;
+
+            $cliente = $this->conexao->prepare(
+                "SELECT id FROM cliente WHERE id = ? FOR UPDATE"
+            );
+            $cliente->bind_param("i", $clienteId);
             $cliente->execute();
-            if (!$cliente->fetch()) {
-                $this->conexao->rollBack();
+            if (!$cliente->get_result()->fetch_assoc()) {
+                $this->conexao->rollback();
                 return false;
             }
 
             $pendente = $this->conexao->prepare(
                 "SELECT id FROM solicitacao_troca_senha
-                 WHERE cliente_id = :cliente_id AND status = 'pendente'
+                 WHERE cliente_id = ? AND status = 'pendente'
                  LIMIT 1"
             );
-            $pendente->bindValue(":cliente_id", $clienteId, PDO::PARAM_INT);
+            $pendente->bind_param("i", $clienteId);
             $pendente->execute();
-            if ($pendente->fetch()) {
-                $this->conexao->rollBack();
+            if ($pendente->get_result()->fetch_assoc()) {
+                $this->conexao->rollback();
                 return false;
             }
 
             $inserir = $this->conexao->prepare(
-                "INSERT INTO solicitacao_troca_senha (cliente_id, senha_nova_hash)
-                 VALUES (:cliente_id, :senha_nova_hash)"
+                "INSERT INTO solicitacao_troca_senha (cliente_id, senha_nova_hash) VALUES (?, ?)"
             );
-            $inserir->bindValue(":cliente_id", $clienteId, PDO::PARAM_INT);
-            $inserir->bindValue(":senha_nova_hash", $senhaNovaHash);
+            $inserir->bind_param("is", $clienteId, $senhaNovaHash);
             $inserir->execute();
             $this->conexao->commit();
             return true;
-        } catch (PDOException $e) {
-            if ($this->conexao->inTransaction()) {
-                $this->conexao->rollBack();
+        } catch (mysqli_sql_exception $e) {
+            if ($transacaoIniciada) {
+                $this->conexao->rollback();
             }
             Utils::registrarLog($e);
             throw new Exception("Não foi possível registrar o pedido de troca de senha.");
@@ -69,8 +72,8 @@ final class SolicitacaoTrocaSenhaService
                  WHERE s.status = 'pendente'
                  ORDER BY s.criado_em ASC"
             );
-            return $consulta->fetchAll();
-        } catch (PDOException $e) {
+            return $consulta->fetch_all(MYSQLI_ASSOC);
+        } catch (mysqli_sql_exception $e) {
             Utils::registrarLog($e);
             throw new Exception("Não foi possível carregar os pedidos de troca de senha.");
         }
@@ -78,48 +81,51 @@ final class SolicitacaoTrocaSenhaService
 
     public function resolver(int $solicitacaoId, int $administradorId, bool $aprovar): bool
     {
+        $transacaoIniciada = false;
+
         try {
-            $this->conexao->beginTransaction();
+            $this->conexao->begin_transaction();
+            $transacaoIniciada = true;
+
             $consulta = $this->conexao->prepare(
                 "SELECT cliente_id, senha_nova_hash
                  FROM solicitacao_troca_senha
-                 WHERE id = :id AND status = 'pendente'
+                 WHERE id = ? AND status = 'pendente'
                  FOR UPDATE"
             );
-            $consulta->bindValue(":id", $solicitacaoId, PDO::PARAM_INT);
+            $consulta->bind_param("i", $solicitacaoId);
             $consulta->execute();
-            $solicitacao = $consulta->fetch();
+            $solicitacao = $consulta->get_result()->fetch_assoc();
             if (!$solicitacao) {
-                $this->conexao->rollBack();
+                $this->conexao->rollback();
                 return false;
             }
 
             if ($aprovar) {
                 $atualizarSenha = $this->conexao->prepare(
-                    "UPDATE cliente SET senha = :senha WHERE id = :cliente_id"
+                    "UPDATE cliente SET senha = ? WHERE id = ?"
                 );
-                $atualizarSenha->bindValue(":senha", $solicitacao["senha_nova_hash"]);
-                $atualizarSenha->bindValue(":cliente_id", $solicitacao["cliente_id"], PDO::PARAM_INT);
+                $senha = (string) $solicitacao["senha_nova_hash"];
+                $clienteId = (int) $solicitacao["cliente_id"];
+                $atualizarSenha->bind_param("si", $senha, $clienteId);
                 $atualizarSenha->execute();
             }
 
             $status = $aprovar ? "aprovada" : "recusada";
             $resolver = $this->conexao->prepare(
                 "UPDATE solicitacao_troca_senha
-                 SET status = :status, senha_nova_hash = NULL, administrador_id = :administrador_id,
+                 SET status = ?, senha_nova_hash = NULL, administrador_id = ?,
                      resolvido_em = CURRENT_TIMESTAMP
-                 WHERE id = :id AND status = 'pendente'"
+                 WHERE id = ? AND status = 'pendente'"
             );
-            $resolver->bindValue(":status", $status);
-            $resolver->bindValue(":administrador_id", $administradorId, PDO::PARAM_INT);
-            $resolver->bindValue(":id", $solicitacaoId, PDO::PARAM_INT);
+            $resolver->bind_param("sii", $status, $administradorId, $solicitacaoId);
             $resolver->execute();
 
             $this->conexao->commit();
             return true;
-        } catch (PDOException $e) {
-            if ($this->conexao->inTransaction()) {
-                $this->conexao->rollBack();
+        } catch (mysqli_sql_exception $e) {
+            if ($transacaoIniciada) {
+                $this->conexao->rollback();
             }
             Utils::registrarLog($e);
             throw new Exception("Não foi possível processar o pedido de troca de senha.");

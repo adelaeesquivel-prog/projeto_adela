@@ -9,27 +9,20 @@ agendamentos, clientes e serviços salvos em MySQL.
 - `servicos.php` e `agenda.php`: páginas do site.
 - `includes/header.php` e `includes/footer.php`: componentes compartilhados.
 - `api.php`: leitura e gravação de serviços, horários e agendamentos.
-- `style.css`: estilos do site.
+- `assets/style.css`: estilos do site.
 
 ## Requisitos para publicação
 
 - Hospedagem que execute PHP 8.1 ou superior; hospedagem apenas estática não
   executa este projeto.
-- Extensões PHP `pdo_mysql` e `mbstring`.
+- Extensões PHP `mysqli` e `mbstring`.
 - Um banco MySQL com as tabelas usadas pelo projeto (`administrador`,
   `cliente`, `servico` e `agendamento`).
 - As dependências do Composer instaladas (`composer install`).
 
-Configure no painel da hospedagem as variáveis de ambiente:
-
-| Variável | Valor |
-| --- | --- |
-| `DB_HOST` | Host MySQL informado pela hospedagem |
-| `DB_PORT` | Porta MySQL (opcional; padrão `3306`) |
-| `DB_NAME` | Nome do banco criado na hospedagem |
-| `DB_USER` | Usuário MySQL autorizado a acessar o banco |
-| `DB_PASSWORD` | Senha desse usuário |
-| `LEO_ADMIN_PASSWORD` | Senha forte para o painel administrativo |
+Preencha servidor/host, porta, usuário, senha e nome do banco nos campos no
+início de `src/Database/ConexaoBD.php`. A porta padrão é `3306`. Não compartilhe
+nem publique a senha do banco no repositório.
 
 Crie o banco e o usuário pelo painel da hospedagem, conceda ao usuário acesso
 ao banco e importe a estrutura/tabelas iniciais do banco antes de aplicar, em
@@ -38,15 +31,10 @@ código-fonte.
 
 ## Executar localmente
 
-No PowerShell, na pasta do projeto, configure os dados do MySQL local e a senha
-do painel:
+Preencha os campos de conexão em `src/Database/ConexaoBD.php`. No PowerShell,
+na pasta do projeto, configure a senha do painel e inicie o servidor:
 
 ```powershell
-$env:DB_HOST = "localhost"
-$env:DB_PORT = "3306"
-$env:DB_NAME = "leo_barbas"
-$env:DB_USER = "seu_usuario"
-$env:DB_PASSWORD = "sua_senha"
 $env:LEO_ADMIN_PASSWORD = "escolha-uma-senha-forte"
 php -S localhost:8000
 ```

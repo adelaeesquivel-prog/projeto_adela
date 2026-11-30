@@ -5,12 +5,12 @@ use Exception;
 use LeoBarbas\Database\ConexaoBD;
 use LeoBarbas\Helpers\Utils;
 use LeoBarbas\Models\Cliente;
-use PDO;
-use PDOException;
+use mysqli;
+use mysqli_sql_exception;
 
 final class ClienteService
 {
-    private PDO $conexao;
+    private mysqli $conexao;
 
     public function __construct()
     {
@@ -19,12 +19,12 @@ final class ClienteService
 
     public function listarTodos(): array
     {
-        $sql = "SELECT id, nome, email, telefone FROM cliente ORDER BY nome";
-
         try {
-            $consulta = $this->conexao->query($sql);
-            return $consulta->fetchAll();
-        } catch (PDOException $e) {
+            $consulta = $this->conexao->query(
+                "SELECT id, nome, email, telefone FROM cliente ORDER BY nome"
+            );
+            return $consulta->fetch_all(MYSQLI_ASSOC);
+        } catch (mysqli_sql_exception $e) {
             Utils::registrarLog($e);
             throw new Exception("Erro ao listar clientes");
         }
@@ -32,16 +32,16 @@ final class ClienteService
 
     public function listarParaAdmin(): array
     {
-        $sql = "SELECT c.id, c.nome, c.email, c.telefone, COUNT(a.id) AS total_agendamentos
-                FROM cliente c
-                LEFT JOIN agendamento a ON a.cliente_id = c.id
-                GROUP BY c.id, c.nome, c.email, c.telefone
-                ORDER BY c.nome";
-
         try {
-            $consulta = $this->conexao->query($sql);
-            return $consulta->fetchAll();
-        } catch (PDOException $e) {
+            $consulta = $this->conexao->query(
+                "SELECT c.id, c.nome, c.email, c.telefone, COUNT(a.id) AS total_agendamentos
+                 FROM cliente c
+                 LEFT JOIN agendamento a ON a.cliente_id = c.id
+                 GROUP BY c.id, c.nome, c.email, c.telefone
+                 ORDER BY c.nome"
+            );
+            return $consulta->fetch_all(MYSQLI_ASSOC);
+        } catch (mysqli_sql_exception $e) {
             Utils::registrarLog($e);
             throw new Exception("Erro ao listar clientes para administração");
         }
@@ -49,17 +49,17 @@ final class ClienteService
 
     public function inserir(Cliente $cliente): void
     {
-        $sql = "INSERT INTO cliente (nome, email, senha, telefone)
-                VALUES (:nome, :email, :senha, :telefone)";
-
         try {
-            $consulta = $this->conexao->prepare($sql);
-            $consulta->bindValue(":nome", $cliente->getNome());
-            $consulta->bindValue(":email", $cliente->getEmail());
-            $consulta->bindValue(":senha", $cliente->getSenha());
-            $consulta->bindValue(":telefone", $cliente->getTelefone());
+            $consulta = $this->conexao->prepare(
+                "INSERT INTO cliente (nome, email, senha, telefone) VALUES (?, ?, ?, ?)"
+            );
+            $nome = $cliente->getNome();
+            $email = $cliente->getEmail();
+            $senha = $cliente->getSenha();
+            $telefone = $cliente->getTelefone();
+            $consulta->bind_param("ssss", $nome, $email, $senha, $telefone);
             $consulta->execute();
-        } catch (PDOException $e) {
+        } catch (mysqli_sql_exception $e) {
             Utils::registrarLog($e);
             throw new Exception("Erro ao inserir cliente");
         }
@@ -67,14 +67,14 @@ final class ClienteService
 
     public function buscarPorId(int $id): ?array
     {
-        $sql = "SELECT id, nome, email, senha, telefone FROM cliente WHERE id = :id";
-
         try {
-            $consulta = $this->conexao->prepare($sql);
-            $consulta->bindValue(":id", $id);
+            $consulta = $this->conexao->prepare(
+                "SELECT id, nome, email, senha, telefone FROM cliente WHERE id = ?"
+            );
+            $consulta->bind_param("i", $id);
             $consulta->execute();
-            return $consulta->fetch() ?: null;
-        } catch (PDOException $e) {
+            return $consulta->get_result()->fetch_assoc() ?: null;
+        } catch (mysqli_sql_exception $e) {
             Utils::registrarLog($e);
             throw new Exception("Erro ao buscar cliente por ID.");
         }
@@ -82,19 +82,18 @@ final class ClienteService
 
     public function atualizar(Cliente $cliente): void
     {
-        $sql = "UPDATE cliente
-                SET nome = :nome, email = :email, senha = :senha, telefone = :telefone
-                WHERE id = :id";
-
         try {
-            $consulta = $this->conexao->prepare($sql);
-            $consulta->bindValue(":nome", $cliente->getNome());
-            $consulta->bindValue(":email", $cliente->getEmail());
-            $consulta->bindValue(":senha", $cliente->getSenha());
-            $consulta->bindValue(":telefone", $cliente->getTelefone());
-            $consulta->bindValue(":id", $cliente->getId());
+            $consulta = $this->conexao->prepare(
+                "UPDATE cliente SET nome = ?, email = ?, senha = ?, telefone = ? WHERE id = ?"
+            );
+            $nome = $cliente->getNome();
+            $email = $cliente->getEmail();
+            $senha = $cliente->getSenha();
+            $telefone = $cliente->getTelefone();
+            $id = $cliente->getId();
+            $consulta->bind_param("ssssi", $nome, $email, $senha, $telefone, $id);
             $consulta->execute();
-        } catch (PDOException $e) {
+        } catch (mysqli_sql_exception $e) {
             Utils::registrarLog($e);
             throw new Exception("Erro ao atualizar cliente");
         }
@@ -102,30 +101,31 @@ final class ClienteService
 
     public function excluir(int $id): bool
     {
+        $transacaoIniciada = false;
+
         try {
-            $this->conexao->beginTransaction();
+            $this->conexao->begin_transaction();
+            $transacaoIniciada = true;
 
             $excluirAgendamentos = $this->conexao->prepare(
-                "DELETE FROM agendamento WHERE cliente_id = :cliente_id"
+                "DELETE FROM agendamento WHERE cliente_id = ?"
             );
-            $excluirAgendamentos->bindValue(":cliente_id", $id, PDO::PARAM_INT);
+            $excluirAgendamentos->bind_param("i", $id);
             $excluirAgendamentos->execute();
 
-            $excluirCliente = $this->conexao->prepare(
-                "DELETE FROM cliente WHERE id = :id"
-            );
-            $excluirCliente->bindValue(":id", $id, PDO::PARAM_INT);
+            $excluirCliente = $this->conexao->prepare("DELETE FROM cliente WHERE id = ?");
+            $excluirCliente->bind_param("i", $id);
             $excluirCliente->execute();
-            if ($excluirCliente->rowCount() !== 1) {
-                $this->conexao->rollBack();
+            if ($excluirCliente->affected_rows !== 1) {
+                $this->conexao->rollback();
                 return false;
             }
 
             $this->conexao->commit();
             return true;
-        } catch (PDOException $e) {
-            if ($this->conexao->inTransaction()) {
-                $this->conexao->rollBack();
+        } catch (mysqli_sql_exception $e) {
+            if ($transacaoIniciada) {
+                $this->conexao->rollback();
             }
             Utils::registrarLog($e);
             throw new Exception("Erro ao excluir cliente e agendamentos");
@@ -134,14 +134,14 @@ final class ClienteService
 
     public function buscarPorEmail(string $email): ?array
     {
-        $sql = "SELECT id, nome, email, senha, telefone FROM cliente WHERE email = :email";
-
         try {
-            $consulta = $this->conexao->prepare($sql);
-            $consulta->bindValue(":email", $email);
+            $consulta = $this->conexao->prepare(
+                "SELECT id, nome, email, senha, telefone FROM cliente WHERE email = ?"
+            );
+            $consulta->bind_param("s", $email);
             $consulta->execute();
-            return $consulta->fetch() ?: null;
-        } catch (PDOException $e) {
+            return $consulta->get_result()->fetch_assoc() ?: null;
+        } catch (mysqli_sql_exception $e) {
             Utils::registrarLog($e);
             throw new Exception("Erro ao buscar cliente por e-mail");
         }

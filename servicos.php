@@ -68,7 +68,7 @@ if (empty($servicos)) {
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Serviços | Léo Barbas</title>
-    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="assets/style.css">
     <script src="account.js?v=20261126-phone-mask-3" defer></script>
     <script src="servicos.js" defer></script>
 </head>

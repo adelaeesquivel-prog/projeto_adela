@@ -1,35 +1,42 @@
 <?php
 namespace LeoBarbas\Database;
 
-use PDO;
-use PDOException;
 use Exception;
+use mysqli;
+use mysqli_sql_exception;
 
 final class ConexaoBD
 {
     private function __construct() {}
 
-    private static PDO $conexao;
-    private static string $servidor = "localhost";
-    private static string $usuario = "root";
-    private static string $senha = "senacpenha";
-    private static string $banco = "leo_barbas";
+    private static string $servidor = 'localhost';
+    private static int $porta = 3306;
+    private static string $usuario = 'root';
+    private static string $senha = 'senacpenha';
+    private static string $banco = 'leo_barbas';
+    private static ?mysqli $conexao = null;
 
-    public static function getConexao(): PDO
+    public static function getConexao(): mysqli
     {
-        if (!isset(self::$conexao)) {
-            try {
-                self::$conexao = new PDO(
-                    "mysql:host=" . self::$servidor . ";dbname=" . self::$banco . ";charset=utf8mb4",
-                    self::$usuario,
-                    self::$senha
-                );
+        if (self::$conexao === null) {
+            if (self::$servidor === '' || self::$usuario === '' || self::$banco === '') {
+                throw new Exception('Preencha servidor, usuário e banco na classe ConexaoBD.');
+            }
 
-                self::$conexao->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
-                self::$conexao->setAttribute(PDO::ATTR_DEFAULT_FETCH_MODE, PDO::FETCH_ASSOC);
-            } catch (PDOException $e) {
+            mysqli_report(MYSQLI_REPORT_ERROR | MYSQLI_REPORT_STRICT);
+
+            try {
+                self::$conexao = new mysqli(
+                    self::$servidor,
+                    self::$usuario,
+                    self::$senha,
+                    self::$banco,
+                    self::$porta
+                );
+                self::$conexao->set_charset('utf8mb4');
+            } catch (mysqli_sql_exception $e) {
                 throw new Exception(
-                    "Erro ao conectar ao banco de dados. Contate o suporte.",
+                    'Erro ao conectar ao banco de dados. Verifique as configurações.',
                     0,
                     $e
                 );
