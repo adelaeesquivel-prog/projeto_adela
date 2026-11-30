@@ -9,7 +9,7 @@ agendamentos, clientes e serviços salvos em MySQL.
 - `servicos.php` e `agenda.php`: páginas do site.
 - `includes/header.php` e `includes/footer.php`: componentes compartilhados.
 - `api.php`: leitura e gravação de serviços, horários e agendamentos.
-- `style.css` e `site-pages.css`: estilos do site.
+- `style.css`: estilos do site.
 
 ## Requisitos para publicação
 

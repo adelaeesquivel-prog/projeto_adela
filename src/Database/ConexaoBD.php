@@ -10,22 +10,19 @@ final class ConexaoBD
     private function __construct() {}
 
     private static PDO $conexao;
+    private static string $servidor = "localhost";
+    private static string $usuario = "root";
+    private static string $senha = "senacpenha";
+    private static string $banco = "leo_barbas";
 
     public static function getConexao(): PDO
     {
         if (!isset(self::$conexao)) {
             try {
-                $servidor = self::lerVariavelObrigatoria("DB_HOST");
-                $banco = self::lerVariavelObrigatoria("DB_NAME");
-                $usuario = self::lerVariavelObrigatoria("DB_USER");
-                $senha = self::lerVariavelObrigatoria("DB_PASSWORD", true);
-                $porta = getenv("DB_PORT");
-                $porta = $porta === false || $porta === "" ? "3306" : $porta;
-
                 self::$conexao = new PDO(
-                    "mysql:host={$servidor};port={$porta};dbname={$banco};charset=utf8mb4",
-                    $usuario,
-                    $senha
+                    "mysql:host=" . self::$servidor . ";dbname=" . self::$banco . ";charset=utf8mb4",
+                    self::$usuario,
+                    self::$senha
                 );
 
                 self::$conexao->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
@@ -40,15 +37,5 @@ final class ConexaoBD
         }
 
         return self::$conexao;
-    }
-
-    private static function lerVariavelObrigatoria(string $nome, bool $aceitarVazia = false): string
-    {
-        $valor = getenv($nome);
-        if ($valor === false || (!$aceitarVazia && $valor === "")) {
-            throw new Exception("Configure a variável de ambiente {$nome} para conectar ao banco.");
-        }
-
-        return $valor;
     }
 }
