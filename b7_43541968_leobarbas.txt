@@ -1,4 +1,4 @@
-nome do banco: b7_43541968_leobarbas
-nome: b7_43541968
-senha:  Luadme@1
+nome do banco: <configurado-na-hospedagem>
+nome: <configurado-na-hospedagem>
+senha: <não-versionada-no-repositorio>
 
